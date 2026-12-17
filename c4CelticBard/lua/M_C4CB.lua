@@ -1,4 +1,4 @@
--- 凯尔特诗人 v5.0：EEex 事件驱动版
+-- 凯尔特诗人 v5.1：EEex 事件驱动版
 -- 取代 lib/script.tpa 里 6 只观察者鸟（90 个 TriggerOverride 块）+ 2 个 baldur 脚本补丁。
 -- 语法约束：必须同时能在 Lua 5.2.4 与 LuaJIT 2.1(5.1) 下运行 —— 不用 goto / 整除 / 位运算 / table.unpack。
 
@@ -305,8 +305,171 @@ function C4CBINI(op402, sprite)
 end
 
 -- ---------------------------------------------------------------------------
+-- 跳过创建角色时的专精法术要求（EEex 汇编钩子）
+--
+-- KITLIST.UNUSABLE = 0x780（咒法+预言+附魔+幻术专家位）让本 kit 在创建界面被当成专家：
+--   step 11 要求学过专精法术；step 12 / 26 要求已记忆专精法术数 >= GetSpecialistBonusSpells。
+-- 这里 hook CScreenCreateChar::GetSpecialistBonusSpells，对 mask == 0x780 的角色返回 0，
+-- 两个检查就都放行（数量 >= 0 恒成立）。不动 KITLIST：钩子没装上时退回现在的行为，
+-- 不会把角色创建卡死。抄卷轴禁抄四系、-15 成功率、法术位 opcode 42 都不受影响。
+-- 写法照 bg-eeex-combat-stats 的治疗钩子：关代码保护 → 签名校验 → HookShim → 开保护。
+-- ---------------------------------------------------------------------------
+
+local KIT_MASK = 0x780
+local HOOK_LOG_PREFIX = "[C4CB] "
+
+local function HookLog(msg)
+	pcall(print, HOOK_LOG_PREFIX .. tostring(msg))
+end
+
+local function AddrText(v)
+	if type(EEex_ToHex) == "function" then
+		local ok, h = pcall(EEex_ToHex, v, 8)
+		if ok and type(h) == "string" then return h end
+	end
+	return tostring(v)
+end
+
+local GBS_HOOK_SIG = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x63, 0xDA }
+local MASK_HOOK_SIG = { 0x48, 0x83, 0xEC, 0x28, 0x0F, 0xB7, 0x81, 0x9E, 0x07, 0x00, 0x00 }
+
+-- GetSpecialistBonusSpells / GetKitMask 地址（按 exe 版本）
+local GBS_TARGETS = {
+	["2.7"] = { name = "BG2EE 2.7.3.0", gbs = 0x1402B5A30, mask = 0x14039CF10 },
+	["2.6"] = { name = "BG2EE 2.6.6.0", gbs = 0x1402B53B0, mask = 0x14039C8D0 },
+}
+
+-- 用 EEex 自己的伤害钩子 label 地址做版本指纹（与 gsCombatStats 相同）
+local GBS_VERSION_LABEL = "Hook-CGameEffectDamage::ApplyEffect()-StartingCalculations"
+local GBS_VERSION_FINGERPRINT = {
+	[0x1401AD03A] = "2.6",
+	[0x1401AD24A] = "2.7",
+}
+
+local gbsHookInstalled = false
+
+local function BytesMatch(addr, sig)
+	for i = 1, #sig do
+		local ok, b = pcall(EEex_ReadU8, addr + i - 1)
+		if not ok or b ~= sig[i] then return false end
+	end
+	return true
+end
+
+local function WithCodeProtection(what, fn)
+	local hasOff = type(EEex_DisableCodeProtection) == "function"
+	local hasOn = type(EEex_EnableCodeProtection) == "function"
+	if hasOff then
+		local ok, err = pcall(EEex_DisableCodeProtection)
+		if not ok then HookLog(what .. "：关代码保护失败：" .. tostring(err)) end
+	end
+	local ok, err = pcall(fn)
+	if hasOn then pcall(EEex_EnableCodeProtection) end
+	if not ok then error(err, 0) end
+end
+
+local function DetectExeKey()
+	if type(EEex_Label) == "function" then
+		local ok, v = pcall(EEex_Label, GBS_VERSION_LABEL)
+		if ok and type(v) == "number" then
+			local key = GBS_VERSION_FINGERPRINT[v]
+			if key then return key, "label" end
+		end
+	end
+	return nil, nil
+end
+
+local function InstallSpecialistSkipHook()
+	if gbsHookInstalled then return end
+	if type(EEex_HookShimFunctionMaintainOriginal) ~= "function"
+		or type(EEex_ReadU8) ~= "function"
+		or type(EEex_FlattenTable) ~= "function" then
+		HookLog("缺少 EEex 钩子 API，跳过专精判定钩子（创建角色仍按原专家规则）")
+		return
+	end
+
+	local ver, how = DetectExeKey()
+	local candidates = {}
+	if ver and GBS_TARGETS[ver] then
+		candidates[1] = GBS_TARGETS[ver]
+	else
+		candidates = { GBS_TARGETS["2.7"], GBS_TARGETS["2.6"] }
+	end
+
+	local target
+	for _, t in ipairs(candidates) do
+		if BytesMatch(t.gbs, GBS_HOOK_SIG) and BytesMatch(t.mask, MASK_HOOK_SIG) then
+			target = t
+			break
+		end
+	end
+	if not target then
+		HookLog("GetSpecialistBonusSpells 签名不匹配（2.7.3 / 2.6.6 都不符），跳过专精判定钩子")
+		return
+	end
+	if type(EEex_DefineAssemblyLabel) ~= "function" then
+		HookLog("缺少 EEex_DefineAssemblyLabel，跳过专精判定钩子")
+		return
+	end
+
+	local maskLabel = "c4cb-gbs-GetKitMask"
+	local origLabel = "c4cb-GetSpecialistBonusSpells-Original"
+	EEex_DefineAssemblyLabel(maskLabel, target.mask)
+
+	local ok, err = pcall(function()
+		WithCodeProtection("GetSpecialistBonusSpells", function()
+			EEex_HookShimFunctionMaintainOriginal(target.gbs, #GBS_HOOK_SIG, origLabel,
+				EEex_FlattenTable({
+					{[[
+						push rcx
+						push rdx
+						push r8
+						sub rsp, 0x20
+						mov rcx, r8
+						call #L(c4cb-gbs-GetKitMask)
+						cmp eax, 0x780
+						je c4cb_gbs_zero
+						add rsp, 0x20
+						pop r8
+						pop rdx
+						pop rcx
+						jmp #L(c4cb-GetSpecialistBonusSpells-Original)
+
+						c4cb_gbs_zero:
+						add rsp, 0x20
+						pop r8
+						pop rdx
+						pop rcx
+						xor eax, eax
+						ret
+					]]},
+				}))
+		end)
+	end)
+
+	if type(EEex_ClearAssemblyLabel) == "function" then
+		pcall(EEex_ClearAssemblyLabel, maskLabel)
+	end
+
+	if not ok then
+		HookLog("专精判定钩子安装失败：" .. tostring(err))
+		return
+	end
+	gbsHookInstalled = true
+	HookLog(string.format("专精判定钩子已安装（%s，版本=%s/%s），mask=0x%X 返回 0（@%s）",
+		target.name, tostring(ver or "?"), tostring(how or "sig"), KIT_MASK, AddrText(target.gbs)))
+end
+
+-- ---------------------------------------------------------------------------
 -- 监听器
 -- ---------------------------------------------------------------------------
+
+-- 专精判定钩子必须在创建角色界面之前装好：等 UI 主文件加载完成后挂
+if type(EEex_Menu_AddAfterMainFileLoadedListener) == "function" then
+	pcall(EEex_Menu_AddAfterMainFileLoadedListener, function()
+		InstallSpecialistSkipHook()
+	end)
+end
 
 -- 读档 / 换图：每个精灵效果列表反序列化之后
 if EEex_Sprite_AddLoadedListener then
