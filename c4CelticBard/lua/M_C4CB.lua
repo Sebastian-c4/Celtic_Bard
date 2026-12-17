@@ -151,27 +151,36 @@ local function SyncSong(sp, entry)
 	end
 end
 
--- 中立阵营的 HLA「法兰恩的守护」在 BG2EE 里没有可用的 ALIGNMENT_RESTRICT 字面量
--- （引擎只认 ALL_GOOD / ALL_EVIL），改用引擎的 313 HLA 前置标记：只给中立角色挂
--- C4CBNEUT，luc4cb.2da 第 8 行用 PREREQUISITE = AP_C4CBNEUT 控制可见性。
-local NEUTRAL_MARK = "C4CBNEUT"
-local ALIGN_MARK_VAR = "c4CelticBard_AlignMark"
+-- 三个阵营 HLA 用引擎的 313 前置标记区分：BG2EE 的 ALIGNMENT_RESTRICT 语义是
+-- 「排除该阵营」（原版好/恶召唤使徒用 ALL_EVIL / ALL_GOOD 反着写），且没有中立
+-- 字面量，无法精确表达好/中/恶三选一。这里按 Alignment(Myself,1/2/3) 只给角色挂
+-- 对应标记，luc4cb.2da 第 7/8/9 行用 PREREQUISITE = AP_<标记> 控制可见性。
+-- 标记 resref 不能与 HLA 表里的 ABILITY 同名（去掉 AP_ 前缀后相同会被引擎当成
+-- 已获得该 HLA，出现“还没点就显示 1”）。
+local ALIGN_MARKS = { "C4CBGMRK", "C4CBNMRK", "C4CBEMRK" }
+local OLD_ALIGN_MARKS = { "C4CBGOOD", "C4CBNEUT", "C4CBEVIL" }
+local ALIGN_MARK_VAR = "c4CelticBard_AlignMark3"
 
 local function SyncAlignmentMark(sp)
 	if not EEex_Trigger_EvalConditionalStringAsAIBase then return end
-	local ok, isNeutral = pcall(EEex_Trigger_EvalConditionalStringAsAIBase, "Alignment(Myself,2)", sp)
-	if not ok then return end
-
-	local marked = GetInt(sp, ALIGN_MARK_VAR) == 1
-	if isNeutral then
-		if not marked then
-			ApplyPermRes(sp, 313, NEUTRAL_MARK)
-			SetInt(sp, ALIGN_MARK_VAR, 1)
-		end
-	elseif marked then
-		ApplyRes(sp, 321, NEUTRAL_MARK)
-		SetInt(sp, ALIGN_MARK_VAR, 0)
+	local group = nil
+	for g = 1, 3 do
+		local ok, matched = pcall(EEex_Trigger_EvalConditionalStringAsAIBase, "Alignment(Myself," .. g .. ")", sp)
+		if ok and matched then group = g; break end
 	end
+	if not group then return end
+
+	local marked = GetInt(sp, ALIGN_MARK_VAR)
+	if marked == group then return end
+	for _, res in ipairs(ALIGN_MARKS) do
+		ApplyRes(sp, 321, res)
+	end
+	-- 清掉旧版与 HLA 同名的标记（它们会被当成已获得对应 HLA）
+	for _, res in ipairs(OLD_ALIGN_MARKS) do
+		ApplyRes(sp, 321, res)
+	end
+	ApplyPermRes(sp, 313, ALIGN_MARKS[group])
+	SetInt(sp, ALIGN_MARK_VAR, group)
 end
 
 -- v4.1 留下的"永久 177 → 187 写变量"效果：每 tick 重写同一个局部变量，

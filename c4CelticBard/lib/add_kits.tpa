@@ -25,13 +25,16 @@ DEFINE_ACTION_FUNCTION add_kits BEGIN
 	/* KITTABLE.2DA */
 		~K_B_E	K_B_G	K_B_H	K_B_HE~
 	/* KITLIST.2DA */
-		// UNUSABLE 对能抄卷轴的职业同时是学派位（编码同专家法师 kit 的敌对学派）：
-		// 0x40 改变、0x80 预言、0x100 咒法、0x200 塑能、0x400 死灵、0x800 附魔、0x1000 幻术、0x2000 防护。
-		// 0x780 = 禁 预言/咒法/塑能/死灵；允许 防护/附魔/幻术/改变/无学派。
-		// 额外的 0x4000 是 TRUECLASS / MAGESCHOOL_GENERALIST 位：只放多个学派禁用位时，
-		// 引擎会把该 kit 当成“专家法师”并在记忆法术时强制要求选一个对应学派的法术
-		// （原 0x780 最高位 0x400 会被误判成幻术师）。设成 0x4780 让职业不再被当成专家。
-		~0x00004780 5~
+		// UNUSABLE 对法师系 kit 是专家法师位掩码（不是被禁学派列表）：
+		// 0x40 防护师、0x80 咒法师、0x100 预言师、0x200 附魔师、0x400 幻术师、
+		// 0x800 塑能师、0x1000 死灵师、0x2000 改变师。0x4000 是 Generalist 位，
+		// 但 IsSpecialist 不看 bit14，加 0x4000 也不会变成非专家。
+		// 0x780 = 咒法+预言+附魔+幻术，配合法术 SPL 排除位禁 预言/咒法/塑能/死灵，
+		// 允许 防护/附魔/幻术/改变/无学派。
+		// 职业按专家法师处理：记忆时要求至少一个附魔或幻术法术；
+		// 诗人没有引擎自动的专家额外法术位，由 clabc4cb.2da 1 级的 c4cb00.spl
+		// 追加 1-9 级各 +1 法术位（opcode 42）补偿。
+		~0x00000780 5~
 	/* LUABBR.2DA */
 		~c4cb~
 	/* 25STWEAP.2DA */
@@ -55,6 +58,12 @@ DEFINE_ACTION_FUNCTION add_kits BEGIN
 		LPF CLONE_EFFECT INT_VAR match_opcode=144 opcode=177 timing=9 parameter2=2 STR_VAR resource=c4cbVer END
 		// 新角色创建后也让 Lua 跑一次（给中立阵营打 HLA 前置标记；见 M_C4CB.lua C4CBINI）
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 STR_VAR resource=~C4CBINI~ insert=last END
+		// 专家机制：1-9 级每级法术位 +1（parameter2 为等级位掩码 1/2/4/.../256；未解锁的等级解锁后生效）
+		SET c4cb_slot_bit = 1
+		FOR (i = 1; i <= 9; i = i + 1) BEGIN
+			LPF ADD_SPELL_EFFECT INT_VAR opcode=42 target=1 timing=9 duration=0 parameter1=1 parameter2=c4cb_slot_bit END
+			SET c4cb_slot_bit = c4cb_slot_bit * 2
+		END
 			
 	//// 禁用误导、投影、拟像
 	ACTION_FOR_EACH identifier IN WIZARD_MISLEAD WIZARD_PROJECT_IMAGE WIZARD_SIMULACRUM BEGIN
@@ -69,7 +78,9 @@ DEFINE_ACTION_FUNCTION add_kits BEGIN
 			LPF CLONE_EFFECT INT_VAR match_opcode=144 opcode=206 parameter1= RESOLVE_STR_REF (~%name%~) parameter2=0 STR_VAR resource=~%spell_file%~ END
 	END
 
-	//// 天生阵营：好/恶用 luc4cb.2da 的 ALIGNMENT_RESTRICT（引擎只认 ALL_GOOD / ALL_EVIL）；
-	//// 中立没有对应字面量，改由 M_C4CB.lua 给中立角色挂 313 前置标记 C4CBNEUT（C4CBINI/Sync）。
+	//// 天生阵营：三个 HLA 由 M_C4CB.lua 按 Alignment 挂 313 前置标记
+	//// C4CBGMRK / C4CBNMRK / C4CBEMRK（C4CBINI/Sync），luc4cb.2da 用 PREREQUISITE = AP_<标记>。
+	//// 注：ALIGNMENT_RESTRICT 是「排除该阵营」语义（好行 ALL_EVIL、恶行 ALL_GOOD）；
+	//// 标记 resref 不能与 ABILITY 去 AP_ 后同名，否则会被当成已获得该 HLA。
 
 END

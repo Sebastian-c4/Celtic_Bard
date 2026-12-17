@@ -7,9 +7,9 @@
 4           AP_C4CBSAY    *             *             1             99            1             AP_C4CBIM     *             *
 5           AP_C4CBSBY    *             *             1             99            1             AP_C4CBIM     *             *
 6           AP_C4CBSCY    *             *             1             99            1             AP_C4CBIM     *             *
-7           AP_C4CBGOOD   *             *             1             99            1             *             *             ALL_GOOD
-8           AP_C4CBNEUT   *             *             1             99            1             AP_C4CBNEUT   *             *
-9           AP_C4CBEVIL   *             *             1             99            1             *             *             ALL_EVIL
+7           AP_C4CBGOOD   *             *             1             99            1             AP_C4CBGMRK   *             ALL_EVIL
+8           AP_C4CBNEUT   *             *             1             99            1             AP_C4CBNMRK   *             *
+9           AP_C4CBEVIL   *             *             1             99            1             AP_C4CBEMRK   *             ALL_GOOD
 10          GA_C4CBMH     *             *             1             99            50            *             *             *
 11          AP_C4CBUAI    *             *             1             99            1             *             *             *
 12          *             *             *             *             *             *             *             *             *

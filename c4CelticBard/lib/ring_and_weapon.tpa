@@ -50,6 +50,13 @@ DEFINE_ACTION_FUNCTION ring_and_weapon BEGIN
 			OUTER_SET tra_type = (~%type%~ STR_EQ a) ? 1 : (~%type%~ STR_EQ b) ? 2 : 3
 			
 			COPY ~%mod_root%/spl/base/c4cbsw0%type%.spl~ ~override/c4cbsw%i%%type%.spl~
+				// 生成新音波武器前先清掉所有旧音波武器（112 清已装备、123 清背包）
+				FOR (j=1;j<6;++j) BEGIN
+					PATCH_FOR_EACH type1 IN a b c BEGIN
+						LPF ADD_SPELL_EFFECT INT_VAR opcode=112 target=1 timing=0 duration=0 insert_point=0 STR_VAR resource=~c4cbsw%j%%type1%~ END
+						LPF ADD_SPELL_EFFECT INT_VAR opcode=123 target=1 timing=0 duration=0 insert_point=0 STR_VAR resource=~c4cbsw%j%%type1%~ END
+					END
+				END
 				LPF ALTER_EFFECT INT_VAR match_opcode=122 STR_VAR resource=~%DEST_RES%~ END
 				name=4000+i*100+tra_type*2+1
 				WRITE_LONG 0x8 RESOLVE_STR_REF ((AT "%name%"))
