@@ -69,16 +69,31 @@ local function RingTier(level)
 	return tier
 end
 
+-- getKnownInnateSpellsIterator 返回大写 resref（CLAB 里也是 GA_C4CBSAX_），两侧统一归一化
 local function HasSpell(sp, res)
+	res = res:upper()
 	for _, _, known in sp:getKnownInnateSpellsIterator() do
-		if known == res then return true end
+		if known and known:upper() == res then return true end
 	end
 	return false
 end
 
+-- 是否还能点（还有次数）：HaveSpellRES ≠ HaveKnownSpellRES。
+-- 心灵颂唱选择器是“用掉一次就从特技栏消失”的先天能力，补发必须看可施放状态。
+local function CanCast(sp, res)
+	if EEex_Trigger_EvalConditionalStringAsAIBase then
+		local ok, found = pcall(EEex_Trigger_EvalConditionalStringAsAIBase,
+			'HaveSpellRES("' .. res .. '")', sp)
+		if ok then return found and true or false end
+	end
+	return HasSpell(sp, res)
+end
+
 -- 直接给/收 innate 能力（171 / 172）
 local function Give(sp, res)
-	pcall(EEex_GameObject_ApplyEffect, sp, { effectID = 171, targetType = 1, res = res })
+	pcall(EEex_GameObject_ApplyEffect, sp, {
+		effectID = 171, targetType = 1, res = res, durationType = 1,
+	})
 end
 
 local function Take(sp, res)
@@ -101,6 +116,13 @@ local function ApplyRes(sp, opcode, res)
 	})
 end
 
+-- 永久 resource 型效果（313 HLA 前置标记）
+local function ApplyPermRes(sp, opcode, res)
+	pcall(EEex_GameObject_ApplyEffect, sp, {
+		effectID = opcode, targetType = 1, res = res, durationType = 1,
+	})
+end
+
 -- ---------------------------------------------------------------------------
 -- 对账：只在读档 / 换图 / 技能列表变化时跑
 -- ---------------------------------------------------------------------------
@@ -108,22 +130,47 @@ end
 local function SyncSong(sp, entry)
 	local ySel = "c4cbs" .. entry["type"] .. "y_"
 	local xSel = "c4cbs" .. entry["type"] .. "x_"
+	local yRef = "c4cbs" .. entry["type"] .. "yR"
+	local xRef = "c4cbs" .. entry["type"] .. "xR"
 	local upgraded = GetInt(sp, entry["var"]) >= 2
 
 	if upgraded then
-		if not HasSpell(sp, ySel) then
-			Dbg("give " .. ySel)
-			Give(sp, ySel)
+		if not CanCast(sp, ySel) then
+			Dbg("refresh " .. ySel)
+			Cast(sp, yRef)
 		end
 		if HasSpell(sp, xSel) then
 			Dbg("take " .. xSel)
 			Take(sp, xSel)
 		end
 	else
-		if not HasSpell(sp, xSel) and GetLevel(sp) >= entry["minLevel"] then
-			Dbg("give " .. xSel)
-			Give(sp, xSel)
+		if GetLevel(sp) >= entry["minLevel"] and not CanCast(sp, xSel) then
+			Dbg("refresh " .. xSel)
+			Cast(sp, xRef)
 		end
+	end
+end
+
+-- 中立阵营的 HLA「法兰恩的守护」在 BG2EE 里没有可用的 ALIGNMENT_RESTRICT 字面量
+-- （引擎只认 ALL_GOOD / ALL_EVIL），改用引擎的 313 HLA 前置标记：只给中立角色挂
+-- C4CBNEUT，luc4cb.2da 第 8 行用 PREREQUISITE = AP_C4CBNEUT 控制可见性。
+local NEUTRAL_MARK = "C4CBNEUT"
+local ALIGN_MARK_VAR = "c4CelticBard_AlignMark"
+
+local function SyncAlignmentMark(sp)
+	if not EEex_Trigger_EvalConditionalStringAsAIBase then return end
+	local ok, isNeutral = pcall(EEex_Trigger_EvalConditionalStringAsAIBase, "Alignment(Myself,2)", sp)
+	if not ok then return end
+
+	local marked = GetInt(sp, ALIGN_MARK_VAR) == 1
+	if isNeutral then
+		if not marked then
+			ApplyPermRes(sp, 313, NEUTRAL_MARK)
+			SetInt(sp, ALIGN_MARK_VAR, 1)
+		end
+	elseif marked then
+		ApplyRes(sp, 321, NEUTRAL_MARK)
+		SetInt(sp, ALIGN_MARK_VAR, 0)
 	end
 end
 
@@ -175,6 +222,8 @@ local function Sync(sp)
 			Cast(sp, "c4cbrin" .. tier)
 		end
 
+		SyncAlignmentMark(sp)
+
 		for _, entry in ipairs(SONG_VAR) do
 			SyncSong(sp, entry)
 		end
@@ -198,10 +247,15 @@ function C4CBHLS(op402, sprite)
 	end
 end
 
--- 心灵颂唱选择器：标记录歌状态
+-- 心灵颂唱选择器：标记录歌状态，并立刻补回刚被消耗掉的选择器（旧版观察者鸟的刷新）
 function C4CBSPE(op402, sprite)
 	if not sprite then return end
 	SetInt(sprite, SPECIAL, 1)
+	if IsBard(sprite) then
+		for _, entry in ipairs(SONG_VAR) do
+			SyncSong(sprite, entry)
+		end
+	end
 end
 
 -- 疲劳开始：清颂唱标记、置疲劳标记
@@ -233,6 +287,12 @@ function C4CBUPG(op402, sprite)
 	if not entry then return end
 	SetInt(sprite, entry["var"], 2)
 	SyncSong(sprite, entry)
+end
+
+-- 新角色创建时（c4cb00.spl 的 402）：给中立角色挂 HLA 前置标记
+function C4CBINI(op402, sprite)
+	if not sprite then return end
+	SyncAlignmentMark(sprite)
 end
 
 -- ---------------------------------------------------------------------------

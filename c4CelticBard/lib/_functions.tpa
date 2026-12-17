@@ -1,10 +1,5 @@
 
 
-<<<<<<<< .../c4_inlined/blank.baf
->>>>>>>>
-COMPILE ~.../c4_inlined/blank.baf~
-AT_EXIT ~del /q override\blank.bcs~ EXACT
-
 <<<<<<<< .../c4_inlined/blank.2da
 2DA                 V1.0
 *

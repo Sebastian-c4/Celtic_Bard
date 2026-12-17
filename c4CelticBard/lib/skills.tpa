@@ -366,7 +366,9 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=139 timing=1 parameter1= RESOLVE_STR_REF (@3000) END
 		// LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=139 timing=4 parameter1= RESOLVE_STR_REF (@3001) END
 		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=146 timing=4 parameter2=2 STR_VAR resource=~c4cbwek0~ insert=last END
-		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=206 parameter2=0 STR_VAR resource=~%SOURCE_RES%~ insert=last END
+		// 不在 wekx/weky 自身上挂 206 免疫（旧的“免疫 c4cbwekx/c4cbweky”若回收不干净，
+		// 后续心灵颂唱会再也进不了疲劳）；改为最前面按自身资源名 321 清旧，仍可防叠加。
+		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 parameter2=0 timing=0 duration=0 STR_VAR resource=~%SOURCE_RES%~ insert=first END
 		
 	// 休息后移除疲劳
 	LAF CREATE_EMPTY_SPELL STR_VAR name=c4cbwek0 END

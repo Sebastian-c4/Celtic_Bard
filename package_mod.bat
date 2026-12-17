@@ -8,7 +8,7 @@ call "%~dp0..\ModPackaging\utilities\ie_games.bat"
 
 :: /* 修改一下4个变量，指定Mod的名字、版本、作者名字和Mod目录名，前3项将出现在Windows的安装程序界面，请勿使用中文 */
 set "mod_name=Celtic Bard"
-set "mod_version=v4.1"
+set "mod_version=v5.0"
 set "mod_author=c4_angel"
 set "mod_folder=c4CelticBard"
 
