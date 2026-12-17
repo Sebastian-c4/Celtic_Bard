@@ -1,23 +1,22 @@
 DEFINE_ACTION_FUNCTION skills BEGIN
 
-	//// ��������
+	//// 基础歌曲
 	COPY_EXISTING c4cba0_.spl override
 		
 	COPY_EXISTING c4cba0.spl override
 		LPF ALTER_SPELL_HEADER INT_VAR projectile=c4cb60ft END
 
-	// ����
+	// 治疗
 	OUTER_FOR (i=1;i<4;++i) BEGIN
 		COPY_EXISTING c4cbab1.spl ~override/c4cbab%i%.spl~
 			LPF ALTER_EFFECT INT_VAR match_opcode=17 parameter1=i*4 END
 	END
 
-	////// �ߵ�ս��
-	LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=0 STR_VAR name=c4cbaen0 variable=~c4CelticBard_Enhanced_Song~ END
-	LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=1 STR_VAR name=c4cbaen1 variable=~c4CelticBard_Enhanced_Song~ END
-
+	////// 高等战歌
+	// 「拿到高等战歌时终止正在唱的心灵颂唱」由 M_C4CB.lua 的 C4CBHLS（402）处理，
+	// 不再用 c4cbaen1 这类变量标记（旧做法每唱一次都会挂一条永久 177 在角色身上）。
 	COPY_EXISTING c4cbax0_.spl override
-		LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=177 parameter2=2 STR_VAR resource=c4cbaen1 END
+		LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 STR_VAR resource=~C4CBHLS~ END
 		WRITE_ASCII 0x3a c4cbaxb (8)
 		SAY NAME1 @2111
 		SAY UNIDENTIFIED_DESC @2112
@@ -25,7 +24,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 	COPY_EXISTING c4cbax0.spl override
 		LPF ALTER_SPELL_HEADER INT_VAR projectile=c4cb60ft END
 		
-	// ����Ч��
+	// 免疫效果
 	OUTER_SPRINT power_word @2001
 
 	COPY_EXISTING_REGEXP - GLOB ~.*\.spl~ override
@@ -37,6 +36,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		BEGIN
 			SET $immu(~%SOURCE_RES%~) =1
 		END
+		BUT_ONLY_IF_IT_CHANGES
 
 	ACTION_FOR_EACH identifier IN 
 		CLERIC_HOLY_WORD
@@ -55,7 +55,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			LPF CLONE_EFFECT INT_VAR match_opcode=23 opcode=206 parameter1 = (RESOLVE_STR_REF (@2002)) STR_VAR resource insert=last END
 		END
 		
-	//����
+	//治疗
 	COPY_EXISTING c4cbab3.spl ~override/c4cbab4.spl~
 		LPF CREATE_HEADERS_AS_LEVEL INT_VAR level_increment=2 level_multiplier=2 END
 		LPF ALTER_HEADER_EFFECTS_AS_LEVEL INT_VAR parameter1=0 multi_parameter1=1 END
@@ -74,15 +74,17 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			END
 		END
 		
-	// ����˼ά
+	// 敏捷思维
 	OUTER_FOR (i=1;i<5;++i) BEGIN
 		COPY_EXISTING c4cbac1.spl ~override/c4cbac%i%.spl~
 			LPF ALTER_EFFECT INT_VAR parameter1=i END
 			LPF CLONE_EFFECT INT_VAR opcode=321 STR_VAR resource=~%DEST_RES%~ END
 	END
 		
-	//// ��������
+	//// 余音绕梁
 	COPY_EXISTING c4cbax0_.spl ~override/c4cbay0_.spl~
+		// 251 的 resource 必须显式改成本体，否则复制出来的还是「换成 c4cbax0」
+		LPF ALTER_EFFECT INT_VAR match_opcode=251 STR_VAR resource=~c4cbay0~ END
 		WRITE_ASCII 0x3a c4cbayb (8)
 		SAY NAME1 @2113
 		SAY UNIDENTIFIED_DESC @2114
@@ -106,7 +108,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			END
 		END
 		
-	//// ������־
+	//// 钢铁意志
 	COPY_EXISTING c4cbim.spl override
 		WRITE_ASCII 0x3a c4cbimb (8)
 		LPF ALTER_SPELL_HEADER STR_VAR icon=c4cbimb END
@@ -120,7 +122,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		SAY NAME1 @2117
 		SAY UNIDENTIFIED_DESC @2118
 
-	//// ӽ��֮��
+	//// 咏誓之弦
 	COPY_EXISTING c4cbmh.spl override
 		WRITE_ASCII 0x3a c4cbmhb (8)
 		LPF ALTER_SPELL_HEADER STR_VAR icon=c4cbmhb END
@@ -135,14 +137,14 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		SAY NAME2 @2119
 		SAY DESC @2121
 		
-	//// ����
+	//// 培罗
 	COPY_EXISTING c4cbgood.spl override
 		WRITE_ASCII 0x3a c4cbalgb (8)
 		LPF ALTER_SPELL_HEADER STR_VAR icon=c4cbalgb END
 		SAY NAME1 @2122
 		SAY UNIDENTIFIED_DESC @2123
 
-	//// ������
+	//// 法兰恩
 	COPY_EXISTING c4cbneut.spl override
 		WRITE_ASCII 0x3a c4cbalnb (8)
 		LPF ALTER_SPELL_HEADER STR_VAR icon=c4cbalnb END
@@ -152,7 +154,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		SAY NAME1 @2124
 		SAY UNIDENTIFIED_DESC @2125
 
-	//// ����˹Ŭ	
+	//// 厄瑞斯努	
 	COPY_EXISTING c4cbevil.spl override
 		WRITE_ASCII 0x3a c4cbaleb (8)
 		LPF ALTER_SPELL_HEADER STR_VAR icon=c4cbaleb END
@@ -162,15 +164,15 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 		SAY NAME1 @2126
 		SAY UNIDENTIFIED_DESC @2127
 
-	//// �����̳�
-	// ���滻����
+	//// 心灵颂唱
+	// 防替换法术
 	LAF CREATE_EMPTY_SPELL STR_VAR name=~c4cbs000~ END
 
 	ACTION_FOR_EACH isHLA IN x y BEGIN
 			
 		ACTION_FOR_EACH type IN a b c BEGIN
 		
-			// ���滻
+			// 防替换
 			COPY_EXISTING c4cbs000.spl override
 				LPF ADD_SPELL_EFFECT INT_VAR opcode=206 target=1 duration=60 parameter1= RESOLVE_STR_REF (@3003) STR_VAR resource=~c4cbs%type%%isHLA%_~ END
 			
@@ -182,62 +184,52 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			OUTER_SET end_strref=name_strref+3	
 			OUTER_SET hla_desc_strref=name_strref+4
 			
-			// �������
-			LAF CREATE_EMPTY_SPELL STR_VAR name=~c4cbs%type%x~ END
-			COPY_EXISTING ~c4cbs%type%x.spl~ override
-				LPF ADD_SPELL_EFFECT INT_VAR opcode=177 target=1 timing=9 parameter2=2 STR_VAR resource=~c4cbs%type%x~ END
-
-			LAF CREATE_EFFECT INT_VAR opcode=187 target=1 timing=9 parameter1=1 STR_VAR name=~c4cbs%type%x~ variable=~c4CelticBard_SpecialSong_%type%~ END
-			
-			// �߽ױ�����
+			// 档位标记：低级版选择器由 CLAB 的 GA_C4CBS?X_ 直接发放；
+			// 已升级到 HLA 版时由下面的 402 把 SpecialSong_? 记成 2，其余情况按低级版处理。
+			// 高阶表技能
 			ACTION_IF ~%isHLA%~ STR_EQ y BEGIN
-				// ״̬���
-				LAF CREATE_EFFECT INT_VAR opcode=187 target=1 timing=9 parameter1=2 STR_VAR name=~c4cbs%type%y~ variable=~c4CelticBard_SpecialSong_%type%~ END
-			
 				COPY ~%mod_root%/spl/base/c4cbs0.spl~ ~override/c4cbs%type%y.spl~
 					WRITE_ASCIIE 0x3a ~c4cbs%type%%isHLA%b~
 					LPF ALTER_SPELL_HEADER STR_VAR icon=~c4cbs%type%%isHLA%b~ END
 					LPF ALTER_EFFECT INT_VAR match_opcode=172 STR_VAR resource=~c4cbs%type%x_~ END
 					LPF ALTER_EFFECT INT_VAR match_opcode=171 STR_VAR resource=~c4cbs%type%y_~ END
-					LPF CLONE_EFFECT INT_VAR match_opcode=215 opcode=177 target=1 timing=9 parameter2=2 STR_VAR resource=~c4cbs%type%y~ END
+					LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 parameter1=tra_type STR_VAR resource=~C4CBUPG~ END
 					WRITE_LONG 8 RESOLVE_STR_REF ((AT name_strref))
 					WRITE_LONG 0x50 RESOLVE_STR_REF ((AT hla_desc_strref))
 			END
 			
-			// ˢ��
+			// 刷新
 			LAF CREATE_EMPTY_SPELL STR_VAR name=~c4cbs%type%%isHLA%R~ END
 			COPY_EXISTING ~c4cbs%type%%isHLA%R.spl~ override
 				LPF ADD_SPELL_EFFECT INT_VAR opcode=172 target=2 timing=9 parameter2=2 STR_VAR resource=~c4cbs%type%%isHLA%_.spl~ END
 				LPF ADD_SPELL_EFFECT INT_VAR opcode=171 target=2 timing=9 parameter2=2 STR_VAR resource=~c4cbs%type%%isHLA%_.spl~ END
 
-			// �л�
-			LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=0 STR_VAR name=c4cbspe0 variable=~c4CelticBard_Special~ END
-			LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=1 STR_VAR name=c4cbspe1 variable=~c4CelticBard_Special~ END
+			// 切换（Special 标记由 M_C4CB.lua 的 C4CBSPE / C4CBWEA 直接写局部变量）
 			
 			COPY ~%mod_root%/spl/base/c4cbs00_.spl~ ~override/c4cbs%type%%isHLA%_.spl~
 				WRITE_LONG 8 RESOLVE_STR_REF ((AT name_strref))
 				WRITE_LONG 0x50 RESOLVE_STR_REF ((AT desc_strref))
 				WRITE_ASCIIE 0x3a ~c4cbs%type%%isHLA%b~
 				LPF ALTER_SPELL_HEADER STR_VAR icon=~c4cbs%type%%isHLA%b~ END
-				// ����;�л�
+				// 防中途切换
 				LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=146 timing=1 STR_VAR resource=c4cbs000 insert=last END
-				//ƣ��
-				LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=177 timing=1 parameter2=2 STR_VAR resource=~c4cbspe1~ END
+				// 标记"正在唱心灵颂唱"（交给 Lua 写局部变量，不再挂永久 177）
+				LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 STR_VAR resource=~C4CBSPE~ END
 				LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=146 timing=4 parameter2=2 STR_VAR resource=~c4cbwekx~ END
 				LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=146 timing=4 parameter2=2 STR_VAR resource=~c4cbweky~ END
-				// �Ƴ�����������˼άЧ��
+				// 移除和免疫敏捷思维效果
 				PATCH_FOR_EACH mind IN 1 2 3 4 4y BEGIN
 					LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=321 STR_VAR resource=~c4cbac%mind%~ END
 					LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=206 STR_VAR resource=~c4cbac%mind%~ END
 				END
-				//���ø���������
+				//设置歌曲和文字
 				LPF ALTER_EFFECT INT_VAR match_opcode=251 STR_VAR resource=~c4cbs%type%%isHLA%0~ END
 				LPF ALTER_EFFECT INT_VAR match_opcode=290 parameter1=RESOLVE_STR_REF ((AT tag_strref)) END
 				LPF CLONE_EFFECT INT_VAR match_opcode=251 opcode=139 timing=4 parameter1=RESOLVE_STR_REF ((AT end_strref)) END
 				
 		END
 
-		// �ӻ�
+		// 庇护
 		COPY ~%mod_root%/spl/base/c4cbsa.spl~ ~override/c4cbsa%isHLA%0.spl~
 			acsave = (~%isHLA%~ STR_EQ x) ? 2 : 6
 			resist = (~%isHLA%~ STR_EQ x) ? 3 : 15
@@ -252,7 +244,7 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 				LPF ALTER_HEADER_EFFECTS_AS_LEVEL INT_VAR match_opcode parameter1=resist multi_parameter1=resist_plus END
 			END
 
-		// ����
+		// 鼓舞
 		COPY ~%mod_root%/spl/base/c4cbsb.spl~ ~override/c4cbsb%isHLA%0.spl~
 			parameter1 = (~%isHLA%~ STR_EQ x) ? 2 : 4
 			max_level = (~%isHLA%~ STR_EQ x) ? 24 : 40
@@ -262,19 +254,19 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 				LPF ALTER_HEADER_EFFECTS_AS_LEVEL INT_VAR match_opcode parameter1 multi_parameter1=1 END
 			END
 
-		// ����
+		// 启迪
 		COPY ~%mod_root%/spl/base/c4cbsc.spl~ ~override/c4cbsc%isHLA%0.spl~
 			max_level = (~%isHLA%~ STR_EQ x) ? 24 : 40
 			level_increment = (~%isHLA%~ STR_EQ x) ? 24 : 32
-			//�����ȼ�#96����bug, ʹ���������ɵȼ�#323�ݴ�, �����������ȼ���ǰ�������ж�Ӧʩ����
+			//提升等级#96存在bug, 使用提升超渡等级#323暂代, 奥术和神术等级当前包含所有对应施法者
 			// LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=96 parameter2=0 STR_VAR insert=last END
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=323 parameter2=0 STR_VAR insert=last END
-			//�����ȼ�
+			//奥术等级
 			// PATCH_FOR_EACH parameter1 IN 7 10 14 17 BEGIN
 			PATCH_FOR_EACH parameter1 IN 1 5 7 10 13 14 17 19 BEGIN
 				LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=326 timing=1 duration=0 parameter1 parameter2=105 STR_VAR resource=arc insert=last END
 			END
-			//�����ȼ�
+			//神术等级
 			// PATCH_FOR_EACH parameter1 IN 8 16 17 BEGIN
 			PATCH_FOR_EACH parameter1 IN 3 6 8 11 12 14 15 16 17 18 21 BEGIN
 				LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=326 timing=1 duration=0 parameter1 parameter2=105 STR_VAR resource=div insert=last END
@@ -300,15 +292,15 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			END
 		END
 
-		// ս�����
+		// 战歌调整
 		COPY_EXISTING_REGEXP GLOB ~c4cbs[a-c]%isHLA%0.spl~ override
-			// ������
+			// 防叠加
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 parameter2=0 STR_VAR resource=~%DEST_RES%~ insert=first END
-			// ����ʱ��, Ͷ��
+			// 持续时间, 投射
 			SET duration= (~%isHLA%~ STR_EQ x) ? 100 : 200
 			LPF ALTER_EFFECT INT_VAR match_duration=100 duration END
 			LPF ALTER_SPELL_HEADER INT_VAR projectile=c4cb60ft END
-			// ��������ս��Ч��
+			// 附带基础战歌效果
 			header=1
 			GET_OFFSET_ARRAY header SPL_V10_HEADERS
 			PHP_EACH header AS int => index BEGIN
@@ -354,13 +346,12 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 
 	END
 			
-	//// ƣ��״̬
-	LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=0 STR_VAR name=c4cbwek0 variable=~c4CelticBard_Weak~ END
-	LAF CREATE_EFFECT INT_VAR opcode=187 parameter1=1 STR_VAR name=c4cbwek1 variable=~c4CelticBard_Weak~ END
+	//// 疲劳状态
+	// Weak 标记由 M_C4CB.lua 的 C4CBWEA / C4CBFAT 直接写局部变量
 
 	COPY_EXISTING c4cbwekx.spl override c4cbweky.spl override
 		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 STR_VAR resource=~c4cbs000~ END
-		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=177 timing=1 parameter2=2 STR_VAR resource=~c4cbspe0~ END
+		LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 STR_VAR resource=~C4CBWEA~ END
 		PATCH_IF ~%SOURCE_RES%~ STR_EQ ~c4cbwekx~ BEGIN
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 parameter2=0 STR_VAR resource=c4cbweky END
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=206 parameter2=0 STR_VAR resource=c4cbweky END
@@ -372,21 +363,30 @@ DEFINE_ACTION_FUNCTION skills BEGIN
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 parameter2=0 STR_VAR resource=~%special_song%~ END
 			LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=206 parameter1= RESOLVE_STR_REF (@3002) parameter2=0 STR_VAR resource=~%special_song%~ insert=last END
 		END
-		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=177 timing=1 parameter2=2 STR_VAR resource=c4cbwek1 END
 		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=139 timing=1 parameter1= RESOLVE_STR_REF (@3000) END
 		// LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=139 timing=4 parameter1= RESOLVE_STR_REF (@3001) END
 		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=146 timing=4 parameter2=2 STR_VAR resource=~c4cbwek0~ insert=last END
-		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=206 parameter2=0 STR_VAR resource=~%SOURCE_RES%~ insert=last END
+		// 不在 wekx/weky 自身上挂 206 免疫（旧的“免疫 c4cbwekx/c4cbweky”若回收不干净，
+		// 后续心灵颂唱会再也进不了疲劳）；改为最前面按自身资源名 321 清旧，仍可防叠加。
+		LPF CLONE_EFFECT INT_VAR match_opcode=142 opcode=321 parameter2=0 timing=0 duration=0 STR_VAR resource=~%SOURCE_RES%~ insert=first END
 		
-	// ��Ϣ���Ƴ�ƣ��
+	// 休息后移除疲劳
 	LAF CREATE_EMPTY_SPELL STR_VAR name=c4cbwek0 END
 	COPY_EXISTING c4cbwek0.spl override
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=321 target=2 STR_VAR resource=c4cbwek0 END
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=321 target=2 STR_VAR resource=c4cbwekx END
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=321 target=2 STR_VAR resource=c4cbweky END
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=321 target=2 STR_VAR resource=c4cbs000 END
+		// 歌唱到一半就休息时，选择器挂着的延迟疲劳（146 timing=4 -> wekx/weky）还在排队，
+		// 醒来才发作。这里按「施放它的选择器法术名」再清一遍，与上面按资源名清的那几条
+		// 一起覆盖 321 的两种读法（按 EFF 的 resource 字段 / 按施放来源法术）。
+		PATCH_FOR_EACH special_song IN
+			c4cbsax_ c4cbsbx_ c4cbscx_
+			c4cbsay_ c4cbsby_ c4cbscy_
+		BEGIN
+			LPF ADD_SPELL_EFFECT INT_VAR opcode=321 target=2 STR_VAR resource=~%special_song%~ END
+		END
 		LPF ADD_SPELL_EFFECT INT_VAR opcode=139 target=2 parameter1= RESOLVE_STR_REF (@3001) END
-		LPF ADD_SPELL_EFFECT INT_VAR opcode=177 target=2 parameter2=2 STR_VAR resource=c4cbaen0 END
-		LPF ADD_SPELL_EFFECT INT_VAR opcode=177 target=2 parameter2=2 STR_VAR resource=c4cbwek0 END
+		LPF ADD_SPELL_EFFECT INT_VAR opcode=402 target=2 timing=0 duration=0 STR_VAR resource=~C4CBFAT~ END
 
 END
